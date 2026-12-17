@@ -370,8 +370,10 @@ function checkMatches() {
     }
 
     if (reelsLeft === 0) {
-      html += `<div class="feedback-banner warn" style="margin-top:0.75rem;"><strong>Out of Reels!</strong> Reshuffling this round for a fresh Take...</div>`;
-      setTimeout(() => startRound(currentRoundIdx), 1700);
+      html += `<div class="feedback-banner warn" style="margin-top:0.75rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
+        <span><strong>Out of Reels!</strong> Review the Director's Notes above, then reshuffle for a fresh Take.</span>
+        <button type="button" class="btn btn-gold" id="forms-replay-out">Replay Reshuffled Round</button>
+      </div>`;
     }
   }
 
@@ -380,6 +382,7 @@ function checkMatches() {
   }
 
   evalPanel.innerHTML = html;
+  document.getElementById('forms-replay-out')?.addEventListener('click', () => startRound(currentRoundIdx));
   document.getElementById('keep-correct-retry-btn')?.addEventListener('click', () => {
     links = links.filter((l) => l.status === 'ok');
     evalPanel.innerHTML = '';

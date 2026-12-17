@@ -58,6 +58,21 @@ export function triggerShake(targetEl) {
   targetEl.classList.add('anim-shake');
 }
 
+export function showPersistentSuccess(fbHost, innerHtml, { buttonLabel = 'Close & Next →', onClose } = {}) {
+  if (!fbHost) return;
+  fbHost.innerHTML = `
+    <div class="feedback-banner ok" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
+      <div style="flex:1;min-width:220px;">${innerHtml}</div>
+      <button type="button" class="btn btn-gold" data-banner-close>${escapeHtml(buttonLabel)}</button>
+    </div>
+  `;
+  const btn = fbHost.querySelector('[data-banner-close]');
+  btn?.addEventListener('click', () => {
+    if (onClose) onClose();
+  });
+  btn?.focus();
+}
+
 export function renderReels(reelsLeft, maxReels = 3) {
   let html = '<span class="reels-bar" aria-label="Reels remaining: ' + reelsLeft + ' of ' + maxReels + '">';
   for (let i = 0; i < maxReels; i++) {

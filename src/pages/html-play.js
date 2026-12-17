@@ -2,7 +2,7 @@ import htmlData from '../data/htmlElements.json' with { type: 'json' };
 import { mountSandboxedHtmlPreview } from '../lib/sandbox.js';
 import { awardXP, loadState, recordSceneCompletion, spendHintXP } from '../lib/state.js';
 import { playClap, playFail, playPremiere, playSuccess } from '../lib/sfx.js';
-import { announce, escapeHtml, initShell, renderReels, shuffle, triggerShake, triggerSuccessEffects } from '../lib/ui.js';
+import { announce, escapeHtml, initShell, renderReels, showPersistentSuccess, shuffle, triggerShake, triggerSuccessEffects } from '../lib/ui.js';
 
 initShell('html-play');
 
@@ -167,19 +167,39 @@ function advanceItem() {
   }
 }
 
+function lockStageInputs() {
+  stage.querySelectorAll('button:not([data-banner-close])').forEach((b) => { b.disabled = true; });
+}
+
+function completeCurrentItem(fbHost, messageHtml) {
+  lockStageInputs();
+  const isLast = itemIdx + 1 >= sceneItems.length;
+  showPersistentSuccess(fbHost, messageHtml, {
+    buttonLabel: isLast ? 'Close & Finish Scene →' : 'Close & Next Take →',
+    onClose: advanceItem
+  });
+}
+
 function loseReel(feedbackHost, message) {
   playFail();
   triggerShake(stage);
   reelsLeft = Math.max(0, reelsLeft - 1);
   updateReelsUi();
+  if (reelsLeft === 0) {
+    lockStageInputs();
+    if (feedbackHost) {
+      feedbackHost.innerHTML = `
+        <div class="feedback-banner warn" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
+          <div><strong>Out of Reels!</strong> ${escapeHtml(message)}</div>
+          <button type="button" class="btn btn-gold" id="html-replay-out">Replay Reshuffled Scene</button>
+        </div>
+      `;
+      feedbackHost.querySelector('#html-replay-out')?.addEventListener('click', () => startScene(currentSceneIdx));
+    }
+    return;
+  }
   if (feedbackHost) {
     feedbackHost.innerHTML = `<div class="feedback-banner bad"><strong>✗ ${escapeHtml(message)}</strong></div>`;
-  }
-  if (reelsLeft === 0) {
-    if (feedbackHost) {
-      feedbackHost.innerHTML = `<div class="feedback-banner warn"><strong>Out of Reels!</strong> Reshuffling this Scene for a fresh Take...</div>`;
-    }
-    setTimeout(() => startScene(currentSceneIdx), 1500);
   }
 }
 
@@ -296,8 +316,7 @@ function renderTagScramble(el) {
         playSuccess();
         const { earned } = awardXP({ firstTake: true, usedHint: hintsUsed > 0 });
         triggerSuccessEffects(stage);
-        fb.innerHTML = `<div class="feedback-banner ok"><strong>✓ &lt;${escapeHtml(el.tag)}&gt; (+${earned} XP)</strong> Example: <code>${escapeHtml(el.example)}</code></div>`;
-        setTimeout(advanceItem, 1000);
+        completeCurrentItem(fb, `<strong>✓ &lt;${escapeHtml(el.tag)}&gt; (+${earned} XP)</strong> Example: <code>${escapeHtml(el.example)}</code>`);
       } else {
         loseReel(fb, `Built "<${guess}>", expected a ${el.tag.length}-letter tag in ${el.category}.`);
       }
@@ -360,11 +379,10 @@ function renderSyntaxAssembler(item) {
         playSuccess();
         const { earned } = awardXP({ firstTake: true, usedHint: hintsUsed > 0 });
         triggerSuccessEffects(stage);
-        fb.innerHTML = `<div class="feedback-banner ok"><strong>✓ Valid element! (+${earned} XP)</strong> <code>${escapeHtml(item.answer)}</code></div>`;
         const prev = document.getElementById('sa-preview');
         prev.hidden = false;
         mountSandboxedHtmlPreview(prev, item.preview);
-        setTimeout(advanceItem, 1300);
+        completeCurrentItem(fb, `<strong>✓ Valid element! (+${earned} XP)</strong> <code>${escapeHtml(item.answer)}</code>`);
       } else {
         loseReel(fb, 'Token order is not valid HTML yet. Check opening tag, attributes, content, and closing tag.');
       }
@@ -424,8 +442,7 @@ function renderPairUp(items) {
           if (matchedTags.size === items.length) {
             const { earned } = awardXP({ firstTake: true });
             triggerSuccessEffects(stage);
-            document.getElementById('item-fb').innerHTML = `<div class="feedback-banner ok"><strong>✓ All paired! (+${earned} XP)</strong></div>`;
-            setTimeout(advanceItem, 900);
+            completeCurrentItem(document.getElementById('item-fb'), `<strong>✓ All paired! (+${earned} XP)</strong>`);
           } else {
             draw();
           }
@@ -464,8 +481,8 @@ function renderPairUp(items) {
               if (cards.every((c) => c.matched)) {
                 const { earned } = awardXP({ firstTake: true });
                 triggerSuccessEffects(stage);
-                setTimeout(advanceItem, 800);
                 announce(`All memory pairs matched! +${earned} XP.`);
+                completeCurrentItem(document.getElementById('item-fb'), `<strong>✓ All memory pairs matched! (+${earned} XP)</strong>`);
               } else {
                 draw();
               }
@@ -519,8 +536,7 @@ function renderNestCheck(rules) {
       playSuccess();
       const { earned } = awardXP({ firstTake: true });
       triggerSuccessEffects(stage);
-      fb.innerHTML = `<div class="feedback-banner ok"><strong>✓ Valid nesting! (+${earned} XP)</strong> ${escapeHtml(activeRule.reason)}</div>`;
-      setTimeout(advanceItem, 1000);
+      completeCurrentItem(fb, `<strong>✓ Valid nesting! (+${earned} XP)</strong> ${escapeHtml(activeRule.reason)}`);
     } else {
       const forbiddenMatch = htmlData.nestingRules.find((r) => r.child === selectedChild && r.forbiddenParents?.includes(parentTag));
       loseReel(fb, forbiddenMatch ? forbiddenMatch.reason : activeRule.reason);
@@ -576,8 +592,7 @@ function renderBugReel(bug) {
         playSuccess();
         const { earned } = awardXP({ firstTake: true, usedHint: hintsUsed > 0 });
         triggerSuccessEffects(stage);
-        fb.innerHTML = `<div class="feedback-banner ok"><strong>✓ Bug patched! (+${earned} XP)</strong> ${escapeHtml(bug.explanation)}</div>`;
-        setTimeout(advanceItem, 1100);
+        completeCurrentItem(fb, `<strong>✓ Bug patched! (+${earned} XP)</strong> ${escapeHtml(bug.explanation)}`);
       } else {
         loseReel(fb, pickedToken !== bug.bugIdx ? 'That token is fine — pick the broken token!' : 'Replacement syntax is not quite right yet.');
       }
@@ -610,8 +625,7 @@ function renderObsoleteCheck(items) {
       if (b.dataset.rep === target.replacement) {
         playSuccess();
         const { earned } = awardXP({ firstTake: true });
-        fb.innerHTML = `<div class="feedback-banner ok"><strong>✓ Modernised! (+${earned} XP)</strong> ${escapeHtml(target.note)}</div>`;
-        setTimeout(advanceItem, 1000);
+        completeCurrentItem(fb, `<strong>✓ Modernised! (+${earned} XP)</strong> ${escapeHtml(target.note)}`);
       } else {
         loseReel(fb, `<${target.tag}> is replaced by ${target.replacement}.`);
       }
@@ -664,8 +678,7 @@ function renderFinalCut(lines) {
         playPremiere();
         const { earned } = awardXP({ firstTake: true, bonus: 15 });
         triggerSuccessEffects(stage);
-        fb.innerHTML = `<div class="feedback-banner ok"><strong>🎬 Final Cut Locked! (+${earned} XP)</strong></div>`;
-        setTimeout(advanceItem, 1000);
+        completeCurrentItem(fb, `<strong>🎬 Final Cut Locked! (+${earned} XP)</strong>`);
       } else {
         loseReel(fb, 'Document structure order is off. Start with <!doctype html>, then <html lang=\'en\'>, <head>...</head>, <body>...</body>, </html>.');
       }

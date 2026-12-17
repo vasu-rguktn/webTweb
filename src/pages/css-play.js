@@ -2,7 +2,7 @@ import cssPropsData from '../data/cssProperties.json' with { type: 'json' };
 import { compareSpecificity, computeSpecificity, formatSpecificity } from '../lib/cssTools.js';
 import { awardXP, loadState, recordSceneCompletion, spendHintXP } from '../lib/state.js';
 import { playClap, playFail, playPremiere, playSuccess } from '../lib/sfx.js';
-import { escapeHtml, initShell, renderReels, shuffle, triggerShake, triggerSuccessEffects } from '../lib/ui.js';
+import { escapeHtml, initShell, renderReels, showPersistentSuccess, shuffle, triggerShake, triggerSuccessEffects } from '../lib/ui.js';
 
 initShell('css-play');
 
@@ -153,16 +153,38 @@ function advanceItem() {
   else renderCurrentItem();
 }
 
+function lockStageInputs() {
+  stage.querySelectorAll('button:not([data-banner-close])').forEach((b) => { b.disabled = true; });
+}
+
+function completeCurrentItem(fbHost, messageHtml) {
+  lockStageInputs();
+  const isLast = itemIdx + 1 >= sceneItems.length;
+  showPersistentSuccess(fbHost, messageHtml, {
+    buttonLabel: isLast ? 'Close & Finish Scene →' : 'Close & Next Take →',
+    onClose: advanceItem
+  });
+}
+
 function loseReel(fb, msg) {
   playFail();
   triggerShake(stage);
   reelsLeft = Math.max(0, reelsLeft - 1);
   updateReelsUi();
-  if (fb) fb.innerHTML = `<div class="feedback-banner bad"><strong>✗ ${escapeHtml(msg)}</strong></div>`;
   if (reelsLeft === 0) {
-    if (fb) fb.innerHTML = `<div class="feedback-banner warn"><strong>Out of Reels!</strong> Reshuffling Scene...</div>`;
-    setTimeout(() => startScene(currentSceneIdx), 1500);
+    lockStageInputs();
+    if (fb) {
+      fb.innerHTML = `
+        <div class="feedback-banner warn" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
+          <div><strong>Out of Reels!</strong> ${escapeHtml(msg)}</div>
+          <button type="button" class="btn btn-gold" id="css-replay-out">Replay Reshuffled Scene</button>
+        </div>
+      `;
+      fb.querySelector('#css-replay-out')?.addEventListener('click', () => startScene(currentSceneIdx));
+    }
+    return;
   }
+  if (fb) fb.innerHTML = `<div class="feedback-banner bad"><strong>✗ ${escapeHtml(msg)}</strong></div>`;
 }
 
 function finishScene() {
@@ -260,8 +282,7 @@ function renderPropScramble(prop) {
         playSuccess();
         const { earned } = awardXP({ firstTake: true, usedHint: hintsUsed > 0 });
         triggerSuccessEffects(stage);
-        fb.innerHTML = `<div class="feedback-banner ok"><strong>✓ ${escapeHtml(prop.name)} (+${earned} XP)</strong> Example: <code>${escapeHtml(prop.example)}</code></div>`;
-        setTimeout(advanceItem, 950);
+        completeCurrentItem(fb, `<strong>✓ ${escapeHtml(prop.name)} (+${earned} XP)</strong> Example: <code>${escapeHtml(prop.example)}</code>`);
       } else {
         loseReel(fb, `Built "${guess}", expected the CSS property in ${prop.category}.`);
       }
@@ -323,8 +344,7 @@ function renderDeclBuilder(prop) {
         playSuccess();
         const { earned } = awardXP({ firstTake: true });
         triggerSuccessEffects(stage);
-        fb.innerHTML = `<div class="feedback-banner ok"><strong>✓ Legal declaration! (+${earned} XP)</strong> <code>${escapeHtml(str)}</code></div>`;
-        setTimeout(advanceItem, 950);
+        completeCurrentItem(fb, `<strong>✓ Legal declaration! (+${earned} XP)</strong> <code>${escapeHtml(str)}</code>`);
       } else {
         loseReel(fb, 'Check property: value; order and semicolon.');
       }
@@ -364,8 +384,7 @@ function renderValueMatcher(props) {
         if (matched.size === props.length) {
           const { earned } = awardXP({ firstTake: true });
           triggerSuccessEffects(stage);
-          document.getElementById('css-fb').innerHTML = `<div class="feedback-banner ok"><strong>✓ Values matched! (+${earned} XP)</strong></div>`;
-          setTimeout(advanceItem, 900);
+          completeCurrentItem(document.getElementById('css-fb'), `<strong>✓ Values matched! (+${earned} XP)</strong>`);
         } else {
           draw();
         }
@@ -416,8 +435,7 @@ function renderSelectorDecoder(puzzle) {
         playSuccess();
         const { earned } = awardXP({ firstTake: true });
         triggerSuccessEffects(stage);
-        fb.innerHTML = `<div class="feedback-banner ok"><strong>✓ Exact DOM match! (+${earned} XP)</strong></div>`;
-        setTimeout(advanceItem, 950);
+        completeCurrentItem(fb, `<strong>✓ Exact DOM match! (+${earned} XP)</strong>`);
       } else {
         loseReel(fb, `Expected ${expectedIndices.size} matching node(s) for ${puzzle.selector}.`);
       }
@@ -458,8 +476,7 @@ function renderSpecificityDuel(pair) {
         playSuccess();
         const { earned } = awardXP({ firstTake: true });
         triggerSuccessEffects(stage);
-        fb.innerHTML = `<div class="feedback-banner ok"><strong>✓ Winner! (+${earned} XP)</strong> <code>${escapeHtml(s1)}</code> = ${formatSpecificity(sp1)} vs <code>${escapeHtml(s2)}</code> = ${formatSpecificity(sp2)}.</div>`;
-        setTimeout(advanceItem, 1100);
+        completeCurrentItem(fb, `<strong>✓ Winner! (+${earned} XP)</strong> <code>${escapeHtml(s1)}</code> = ${formatSpecificity(sp1)} vs <code>${escapeHtml(s2)}</code> = ${formatSpecificity(sp2)}.`);
       } else {
         loseReel(fb, `Specificity check: ${s1} is ${formatSpecificity(sp1)}, while ${s2} is ${formatSpecificity(sp2)}.`);
       }
@@ -529,8 +546,7 @@ function renderLayoutPuzzle(puzzle) {
       playPremiere();
       const { earned } = awardXP({ firstTake: true, bonus: 15 });
       triggerSuccessEffects(stage);
-      fb.innerHTML = `<div class="feedback-banner ok"><strong>🎬 Computed styles match! (+${earned} XP)</strong></div>`;
-      setTimeout(advanceItem, 1000);
+      completeCurrentItem(fb, `<strong>🎬 Computed styles match! (+${earned} XP)</strong>`);
     } else {
       loseReel(fb, `Mismatch on: ${mismatches.join('; ')}`);
     }
