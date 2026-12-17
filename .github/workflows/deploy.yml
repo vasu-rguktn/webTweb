@@ -1,4 +1,4 @@
-name: Deploy webT world to GitHub Pages
+name: Deploy webTcinema to GitHub Pages
 
 on:
   push:

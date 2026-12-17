@@ -66,14 +66,7 @@ function renderLobby(state = loadState()) {
             <p style="margin:0;font-size:0.93rem;">${escapeHtml(mod.description)}</p>
           </div>
           <div>
-            ${p ? `
-              <div class="film-progress-wrap" style="margin-bottom:0.75rem;">
-                <div class="film-progress-track">
-                  <div class="film-progress-fill" style="width:${pctMod}%;"></div>
-                </div>
-              </div>
-              <p class="muted" style="margin:0 0 0.75rem;font-size:0.82rem;">Progress: ${p.done} / ${p.total} (${pctMod}%)</p>
-            ` : ''}
+            ${p ? `<p class="muted" style="margin:0 0 0.75rem;font-size:0.84rem;">Cleared: ${p.done} / ${p.total} (${pctMod}%)</p>` : ''}
             ${isComingSoon
               ? `<button type="button" class="btn" disabled style="width:100%;">Coming Soon</button>`
               : `<a href="${escapeHtml(mod.href)}" class="btn btn-primary clapper-btn" style="width:100%;">Enter Screening Room</a>`

@@ -106,12 +106,10 @@ function updateReelsUi() {
 
 function renderSceneStrip() {
   const state = loadState();
-  const unlocked = state.modules.css.unlockedScene || 0;
   const starsMap = state.modules.css.stars || {};
   sceneStrip.innerHTML = SCENES.map((sc, idx) => {
-    const locked = idx > unlocked;
     const stars = starsMap[idx] || 0;
-    return `<button type="button" class="scene-tab ${idx === currentSceneIdx ? 'active' : ''}" data-sc="${idx}" ${locked ? 'disabled title="Complete previous Scene to unlock"' : ''}>${locked ? '🔒 ' : ''}${escapeHtml(sc.title)}${stars ? ` ${'★'.repeat(stars)}` : ''}</button>`;
+    return `<button type="button" class="scene-tab ${idx === currentSceneIdx ? 'active' : ''}" data-sc="${idx}">${escapeHtml(sc.title)}${stars ? ` ${'★'.repeat(stars)}` : ''}</button>`;
   }).join('');
   sceneStrip.querySelectorAll('.scene-tab').forEach((btn) => {
     btn.addEventListener('click', () => startScene(Number(btn.dataset.sc)));

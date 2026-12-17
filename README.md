@@ -1,4 +1,4 @@
-# webTweb— Lights. Camera. Code.
+# webTcinema — Web Technologies Through Cinema
 
 A cinema-themed, static gamified practice website where students master HTML, CSS, Forms, and JavaScript.
 

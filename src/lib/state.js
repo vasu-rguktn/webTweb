@@ -1,4 +1,5 @@
-export const STORAGE_KEY = 'webtworld.v1';
+export const STORAGE_KEY = 'webtcinema.v1';
+const LEGACY_STORAGE_KEY = 'webtworld.v1';
 export const CURRENT_VERSION = 1;
 
 export const RANKS = [
@@ -76,7 +77,7 @@ export function migrateState(raw) {
 
 export function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return defaultState();
     return migrateState(JSON.parse(raw));
   } catch {

@@ -147,10 +147,10 @@ function openProgressDialog() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'webtworld-progress.json';
+    a.download = 'webtcinema-progress.json';
     a.click();
     URL.revokeObjectURL(url);
-    dlg.querySelector('#progress-msg').textContent = 'Exported webtworld-progress.json.';
+    dlg.querySelector('#progress-msg').textContent = 'Exported webtcinema-progress.json.';
   });
 
   dlg.querySelector('#import-progress-input').addEventListener('change', async (e) => {
@@ -206,13 +206,13 @@ export function initShell(pageId) {
     headerHost.className = 'box-office-header';
     headerHost.innerHTML = `
       <div class="container header-inner">
-        <a href="./index.html" class="brand-wordmark" aria-label="webT world home">
+        <a href="./index.html" class="brand-wordmark" aria-label="webTcinema — Web Technologies Through Cinema home">
           <span>web</span>
           <span class="brand-clap" aria-hidden="true">
             <span class="brand-clap-top"></span>
             <span class="brand-clap-letter">T</span>
           </span>
-          <span>world</span>
+          <span>cinema</span>
         </a>
         <nav class="main-nav" aria-label="Primary">
           ${NAV_ITEMS.map((item) => `<a class="nav-link" href="${item.href}" ${item.id === pageId ? 'aria-current="page"' : ''}>${item.label}</a>`).join('')}
@@ -258,7 +258,7 @@ export function initShell(pageId) {
     footerHost.className = 'cinema-footer';
     footerHost.innerHTML = `
       <div class="container footer-inner">
-        <div><strong>webT world</strong> — Lights. Camera. Code. Static HTML, CSS &amp; JS practice studio.</div>
+        <div><strong>webTcinema</strong> — Web Technologies Through Cinema. Static HTML, CSS &amp; JS practice studio.</div>
         <div>Progress saved locally in <code>localStorage</code> · Student code isolated in sandboxed iframes.</div>
       </div>
     `;
