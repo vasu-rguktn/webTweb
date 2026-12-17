@@ -1,4 +1,4 @@
-# webT world — Lights. Camera. Code.
+# webTweb— Lights. Camera. Code.
 
 A cinema-themed, static gamified practice website where students master HTML, CSS, Forms, and JavaScript.
 
