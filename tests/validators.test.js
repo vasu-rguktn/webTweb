@@ -3,7 +3,7 @@ import { validateFormCode, evaluateFormMatches } from '../src/lib/htmlCheck.js';
 import { validateFunctionWorkshop, validateTypeScope } from '../src/lib/jsCheck.js';
 import { canMatchPropertyValue, compareSpecificity, computeSpecificity, pickDistinctValuePairs } from '../src/lib/cssTools.js';
 import { matchesExpectedPrediction, normalisePrediction } from '../src/lib/sandbox.js';
-import { awardXP, defaultState, loadState, resetAllProgress, saveModuleProgress, saveSceneProgress, spendHintXP } from '../src/lib/state.js';
+import { awardXP, defaultState, loadState, resetAllProgress, saveModuleProgress, saveSceneProgress, spendHintXP, toggleTheme } from '../src/lib/state.js';
 import functionTemplates from '../src/data/functionTemplates.json' with { type: 'json' };
 import scopeChallenges from '../src/data/scopeChallenges.json' with { type: 'json' };
 
@@ -153,6 +153,13 @@ describe('Prediction Normalisation & State', () => {
     const multiScene = loadState();
     expect(multiScene.modules.css.sceneProgress[0]).toBe(5);
     expect(multiScene.modules.css.sceneProgress[1]).toBe(2);
+  });
+
+  it('toggles and persists light/dark theme', () => {
+    expect(loadState().theme).toBe('dark');
+    expect(toggleTheme()).toBe('light');
+    expect(loadState().theme).toBe('light');
+    expect(toggleTheme()).toBe('dark');
   });
 });
 

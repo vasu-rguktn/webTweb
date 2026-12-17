@@ -14,6 +14,18 @@
   --bad: #F2545B;
   --warn: #F5A623;
 
+  --header-bg: rgba(14, 16, 22, 0.94);
+  --surface-hover: #1E222E;
+  --card-grad: linear-gradient(180deg, #191D28, var(--ink-800));
+  --hero-grad: linear-gradient(155deg, rgba(110, 20, 35, 0.34), var(--ink-900) 55%, rgba(53, 194, 181, 0.08));
+  --note-bg: #14171F;
+  --code-chip-bg: rgba(255, 255, 255, 0.07);
+  --gold-btn-bg: #E6B450;
+  --gold-btn-hover: #F3D58A;
+  --on-velvet: #F5EEDC;
+  --on-gold: #08090D;
+  --grain-opacity: 0.04;
+
   --font-display: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -25,6 +37,36 @@
   --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 150ms;
   --dur-mid: 260ms;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ink-950: #F7F4EC;
+  --ink-900: #EFEAE0;
+  --ink-800: #FFFFFF;
+  --ink-600: #C8BFA9;
+  --velvet-700: #8A182B;
+  --velvet-500: #A62338;
+  --gold-500: #B87B0A;
+  --gold-300: #7A4E00;
+  --beam-500: #0F7B72;
+  --ivory-100: #181B24;
+  --ivory-400: #4F5666;
+  --ok: #137A4D;
+  --bad: #C42532;
+  --warn: #A85B00;
+
+  --header-bg: rgba(247, 244, 236, 0.95);
+  --surface-hover: #F0EAE0;
+  --card-grad: linear-gradient(180deg, #FFFFFF, #FAF6EE);
+  --hero-grad: linear-gradient(155deg, rgba(138, 24, 43, 0.08), #FFFFFF 55%, rgba(15, 123, 114, 0.08));
+  --note-bg: #FFF9EA;
+  --code-chip-bg: rgba(24, 27, 36, 0.08);
+  --gold-btn-bg: #E6B450;
+  --gold-btn-hover: #F3D58A;
+  --on-velvet: #FFFFFF;
+  --on-gold: #181B24;
+  --grain-opacity: 0.025;
 }
 
 *, *::before, *::after {
@@ -59,14 +101,14 @@ body {
   flex-direction: column;
 }
 
-/* Subtle 4% film-grain overlay */
+/* Subtle film-grain overlay */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 999;
-  opacity: 0.04;
+  opacity: var(--grain-opacity);
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -147,10 +189,10 @@ code, pre, .mono {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(14, 16, 22, 0.94);
+  background: var(--header-bg);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--ink-600);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
 }
 
 .header-inner {
@@ -245,7 +287,7 @@ code, pre, .mono {
 .nav-link[aria-current='page'] {
   background: var(--velvet-700);
   border-color: var(--velvet-500);
-  color: var(--ivory-100);
+  color: var(--on-velvet);
 }
 
 .hud-bar {
@@ -294,7 +336,7 @@ code, pre, .mono {
 
 .btn:hover:not(:disabled) {
   border-color: var(--gold-500);
-  background: #1E222E;
+  background: var(--surface-hover);
 }
 
 .btn:active:not(:disabled) {
@@ -309,7 +351,7 @@ code, pre, .mono {
 .btn-primary {
   background: var(--velvet-700);
   border-color: var(--velvet-500);
-  color: var(--ivory-100);
+  color: var(--on-velvet);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -318,14 +360,14 @@ code, pre, .mono {
 }
 
 .btn-gold {
-  background: var(--gold-500);
-  border-color: var(--gold-300);
-  color: var(--ink-950);
+  background: var(--gold-btn-bg);
+  border-color: var(--gold-500);
+  color: var(--on-gold);
 }
 
 .btn-gold:hover:not(:disabled) {
-  background: var(--gold-300);
-  color: var(--ink-950);
+  background: var(--gold-btn-hover);
+  color: var(--on-gold);
 }
 
 .btn-beam {
@@ -379,11 +421,11 @@ code, pre, .mono {
 
 .ticket-stub {
   position: relative;
-  background: linear-gradient(180deg, #191D28, var(--ink-800));
+  background: var(--card-grad);
   border: 1px solid var(--ink-600);
   border-radius: var(--radius-md);
   padding: 1.25rem;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
 }
 
 .ticket-stub::before,
@@ -410,7 +452,7 @@ code, pre, .mono {
 /* Marquee Hero with chasing bulbs */
 .marquee-hero {
   position: relative;
-  background: linear-gradient(155deg, rgba(110, 20, 35, 0.34), var(--ink-900) 55%, rgba(53, 194, 181, 0.08));
+  background: var(--hero-grad);
   border: 2px solid var(--gold-500);
   border-radius: var(--radius-lg);
   padding: clamp(1.4rem, 3vw, 2.4rem);
@@ -472,7 +514,7 @@ code, pre, .mono {
 
 /* Director's Note (clear readable hint box) */
 .directors-note {
-  background: #14171F;
+  background: var(--note-bg);
   border-left: 4px solid var(--gold-500);
   border-radius: var(--radius-sm);
   padding: 0.9rem 1.1rem;
@@ -485,7 +527,7 @@ code, pre, .mono {
 
 .directors-note code {
   color: var(--ivory-100);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--code-chip-bg);
   padding: 0.1rem 0.35rem;
   border-radius: 4px;
 }
@@ -608,6 +650,7 @@ input.code-input {
 .scene-tab.active {
   background: var(--velvet-700);
   border-color: var(--gold-500);
+  color: var(--on-velvet);
 }
 
 .scene-tab:disabled {
@@ -722,7 +765,7 @@ dialog.cinema-dialog::backdrop {
 }
 
 .tile-chip:hover {
-  background: #232836;
+  background: var(--surface-hover);
   transform: translateY(-1px);
 }
 
@@ -750,7 +793,7 @@ dialog.cinema-dialog::backdrop {
 
 /* Live Preview Box */
 .preview-frame {
-  background: #12151E;
+  background: var(--ink-900);
   border: 1px solid var(--ink-600);
   border-radius: var(--radius-sm);
   padding: 1rem;

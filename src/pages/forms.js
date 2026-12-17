@@ -275,7 +275,7 @@ function drawSvgLines() {
     const p2 = getPortPoint(l.toCol, l.toId);
     if (!p1 || !p2) return;
     const d = makeWobblePath(p1.x, p1.y, p2.x, p2.y, idx + l.fromId.length);
-    const color = l.status === 'ok' ? '#3FCF8E' : l.status === 'bad' ? '#F2545B' : '#E6B450';
+    const color = l.status === 'ok' ? 'var(--ok)' : l.status === 'bad' ? 'var(--bad)' : 'var(--gold-500)';
     const dash = l.status === 'bad' ? 'stroke-dasharray="7 5"' : '';
     paths.push(`
       <path d="${d}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" ${dash} />
@@ -290,7 +290,7 @@ function drawSvgLines() {
       const x2 = dragPos.x - boardRect.left;
       const y2 = dragPos.y - boardRect.top;
       const d = makeWobblePath(p1.x, p1.y, x2, y2, 3);
-      paths.push(`<path d="${d}" fill="none" stroke="#35C2B5" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 4" />`);
+      paths.push(`<path d="${d}" fill="none" stroke="var(--beam-500)" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 4" />`);
     }
   }
 

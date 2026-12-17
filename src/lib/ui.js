@@ -6,7 +6,8 @@ import {
   loadState,
   onStateChange,
   resetAllProgress,
-  toggleSound
+  toggleSound,
+  toggleTheme
 } from './state.js';
 import { playClap } from './sfx.js';
 
@@ -181,7 +182,13 @@ function openProgressDialog() {
   if (!dlg.open) dlg.showModal();
 }
 
+export function applyTheme(theme) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+}
+
 export function initShell(pageId) {
+  applyTheme(loadState().theme);
   // Skip link
   if (!document.querySelector('.skip-link')) {
     const skip = document.createElement('a');
@@ -221,6 +228,7 @@ export function initShell(pageId) {
           <span class="hud-pill" title="Box Office Score">🎟 <strong id="hud-xp">0</strong> XP</span>
           <span class="hud-pill" title="Current Rank">🎬 <span id="hud-rank">Extra</span></span>
           <span class="hud-pill" title="Daily Streak">🔥 <span id="hud-streak">0</span>d</span>
+          <button type="button" class="btn" id="hud-theme-btn" aria-pressed="false" title="Switch between Dark and Light mode">☀️ Light</button>
           <button type="button" class="btn" id="hud-sound-btn" aria-pressed="false" title="Toggle cinema sound effects">🔇 Sound</button>
           <button type="button" class="btn btn-beam" id="hud-progress-btn">Progress</button>
         </div>
@@ -228,11 +236,13 @@ export function initShell(pageId) {
     `;
 
     const refreshHud = (s = loadState()) => {
+      applyTheme(s.theme);
       const { current } = getRank(s.xp);
       const xpEl = document.getElementById('hud-xp');
       const rankEl = document.getElementById('hud-rank');
       const streakEl = document.getElementById('hud-streak');
       const soundBtn = document.getElementById('hud-sound-btn');
+      const themeBtn = document.getElementById('hud-theme-btn');
       if (xpEl) xpEl.textContent = String(s.xp);
       if (rankEl) rankEl.textContent = current.name;
       if (streakEl) streakEl.textContent = String(s.streak);
@@ -240,10 +250,21 @@ export function initShell(pageId) {
         soundBtn.setAttribute('aria-pressed', String(s.soundEnabled));
         soundBtn.textContent = s.soundEnabled ? '🔊 Sound' : '🔇 Sound';
       }
+      if (themeBtn) {
+        const isLight = s.theme === 'light';
+        themeBtn.setAttribute('aria-pressed', String(isLight));
+        themeBtn.textContent = isLight ? '🌙 Dark' : '☀️ Light';
+      }
     };
 
     refreshHud();
     onStateChange(refreshHud);
+
+    document.getElementById('hud-theme-btn')?.addEventListener('click', () => {
+      const nextTheme = toggleTheme();
+      applyTheme(nextTheme);
+      announce(`Switched to ${nextTheme} mode.`);
+    });
 
     document.getElementById('hud-sound-btn')?.addEventListener('click', () => {
       const enabled = toggleSound();

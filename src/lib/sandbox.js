@@ -134,14 +134,22 @@ export function runInSandbox(code, { mode = 'function', asyncWaitMs = 0 } = {}) 
 export function mountSandboxedHtmlPreview(hostEl, html, css = '') {
   if (!hostEl) return;
   hostEl.innerHTML = '';
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  const bg = isLight ? '#FAF6EE' : '#12151E';
+  const fg = isLight ? '#181B24' : '#F5EEDC';
+  const ctrlBg = isLight ? '#FFFFFF' : '#08090D';
+  const borderCol = isLight ? '#C8BFA9' : '#2A2F3D';
+  const linkCol = isLight ? '#0F7B72' : '#35C2B5';
+  const legendCol = isLight ? '#8A5900' : '#E6B450';
+
   const iframe = document.createElement('iframe');
   iframe.setAttribute('sandbox', 'allow-scripts');
   iframe.setAttribute('title', 'Sandboxed live preview');
   iframe.style.width = '100%';
   iframe.style.minHeight = '140px';
-  iframe.style.border = '1px solid #2A2F3D';
+  iframe.style.border = `1px solid ${borderCol}`;
   iframe.style.borderRadius = '6px';
-  iframe.style.background = '#12151E';
+  iframe.style.background = bg;
   iframe.srcdoc = `<!doctype html>
 <html>
 <head>
@@ -152,28 +160,29 @@ export function mountSandboxedHtmlPreview(hostEl, html, css = '') {
     margin: 0;
     padding: 0.9rem;
     font-family: Inter, system-ui, sans-serif;
-    color: #F5EEDC;
-    background: #12151E;
+    color: ${fg};
+    background: ${bg};
     font-size: 14px;
     line-height: 1.5;
   }
   input, select, textarea, button {
     font: inherit;
-    color: #F5EEDC;
-    background: #08090D;
-    border: 1px solid #2A2F3D;
+    color: ${fg};
+    background: ${ctrlBg};
+    border: 1px solid ${borderCol};
     border-radius: 6px;
     padding: 0.35rem 0.55rem;
   }
   button, input[type='submit'], input[type='button'], input[type='reset'] {
-    background: #6E1423;
-    border-color: #9B2335;
+    background: #8A182B;
+    border-color: #A62338;
+    color: #FFFFFF;
     cursor: pointer;
   }
   label { display: inline-flex; align-items: center; gap: 0.4rem; margin-right: 0.6rem; }
-  fieldset { border: 1px solid #2A2F3D; border-radius: 6px; padding: 0.6rem; }
-  legend { color: #E6B450; padding: 0 0.4rem; }
-  a { color: #35C2B5; }
+  fieldset { border: 1px solid ${borderCol}; border-radius: 6px; padding: 0.6rem; }
+  legend { color: ${legendCol}; padding: 0 0.4rem; }
+  a { color: ${linkCol}; }
   ${css}
 </style>
 </head>

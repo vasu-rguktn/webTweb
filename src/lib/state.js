@@ -34,6 +34,7 @@ export function defaultState() {
     streak: 0,
     lastActiveDate: null,
     soundEnabled: false,
+    theme: 'dark',
     badges: [],
     stats: {
       scopeSolved: 0,
@@ -63,6 +64,7 @@ export function migrateState(raw) {
     ...raw,
     version: CURRENT_VERSION,
     soundEnabled: Boolean(raw.soundEnabled),
+    theme: raw.theme === 'light' ? 'light' : 'dark',
     badges: Array.isArray(raw.badges) ? [...new Set(raw.badges)] : [],
     stats: { ...base.stats, ...(raw.stats || {}) },
     modules: {
@@ -242,6 +244,13 @@ export function toggleSound() {
   state.soundEnabled = !state.soundEnabled;
   saveState(state);
   return state.soundEnabled;
+}
+
+export function toggleTheme() {
+  const state = loadState();
+  state.theme = state.theme === 'light' ? 'dark' : 'light';
+  saveState(state);
+  return state.theme;
 }
 
 export function resetAllProgress() {
