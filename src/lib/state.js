@@ -43,11 +43,11 @@ export function defaultState() {
       cssScenesDone: 0
     },
     modules: {
-      html: { unlockedScene: 0, stars: {} },
-      css: { unlockedScene: 0, stars: {} },
-      forms: { unlockedScene: 0, stars: {} },
-      jsScope: { solvedIds: [] },
-      jsFunc: { solvedIds: [] }
+      html: { unlockedScene: 0, currentScene: 0, currentItem: 0, sceneProgress: {}, stars: {} },
+      css: { unlockedScene: 0, currentScene: 0, currentItem: 0, sceneProgress: {}, stars: {} },
+      forms: { unlockedScene: 0, currentScene: 0, stars: {} },
+      jsScope: { solvedIds: [], mode: 'predict', predictIdx: 0, mapIdx: 0, typeIdx: 0, courtIdx: 0 },
+      jsFunc: { solvedIds: [], funcIdx: 0, activeTab: 'scope' }
     }
   };
 }
@@ -210,6 +210,29 @@ export function recordJsSolve(kind, itemId) {
       state.badges.push('workshop-auteur');
     }
   }
+  saveState(state);
+  return state;
+}
+
+export function saveModuleProgress(moduleKey, patch) {
+  const state = loadState();
+  if (!state.modules[moduleKey]) return state;
+  state.modules[moduleKey] = { ...state.modules[moduleKey], ...patch };
+  saveState(state);
+  return state;
+}
+
+export function saveSceneProgress(moduleKey, sceneIdx, itemIdx) {
+  const state = loadState();
+  const mod = state.modules[moduleKey];
+  if (!mod) return state;
+  const sp = { ...(mod.sceneProgress || {}), [sceneIdx]: itemIdx };
+  state.modules[moduleKey] = {
+    ...mod,
+    currentScene: sceneIdx,
+    currentItem: itemIdx,
+    sceneProgress: sp
+  };
   saveState(state);
   return state;
 }

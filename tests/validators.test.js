@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { validateFormCode, evaluateFormMatches } from '../src/lib/htmlCheck.js';
 import { validateFunctionWorkshop, validateTypeScope } from '../src/lib/jsCheck.js';
-import { computeSpecificity, compareSpecificity } from '../src/lib/cssTools.js';
+import { canMatchPropertyValue, compareSpecificity, computeSpecificity, pickDistinctValuePairs } from '../src/lib/cssTools.js';
 import { matchesExpectedPrediction, normalisePrediction } from '../src/lib/sandbox.js';
-import { awardXP, defaultState, loadState, resetAllProgress, spendHintXP } from '../src/lib/state.js';
+import { awardXP, defaultState, loadState, resetAllProgress, saveModuleProgress, saveSceneProgress, spendHintXP } from '../src/lib/state.js';
 import functionTemplates from '../src/data/functionTemplates.json' with { type: 'json' };
 import scopeChallenges from '../src/data/scopeChallenges.json' with { type: 'json' };
 
@@ -138,9 +138,40 @@ describe('Prediction Normalisation & State', () => {
     expect(spendHintXP(5).ok).toBe(true);
     expect(loadState().xp).toBe(15);
   });
+
+  it('persists current Scene and item index across reloads', () => {
+    saveModuleProgress('html', { currentScene: 3, currentItem: 4 });
+    saveModuleProgress('css', { currentScene: 6, currentItem: 2 });
+    const reloaded = loadState();
+    expect(reloaded.modules.html.currentScene).toBe(3);
+    expect(reloaded.modules.html.currentItem).toBe(4);
+    expect(reloaded.modules.css.currentScene).toBe(6);
+    expect(reloaded.modules.css.currentItem).toBe(2);
+
+    saveSceneProgress('css', 0, 5);
+    saveSceneProgress('css', 1, 2);
+    const multiScene = loadState();
+    expect(multiScene.modules.css.sceneProgress[0]).toBe(5);
+    expect(multiScene.modules.css.sceneProgress[1]).toBe(2);
+  });
 });
 
-describe('CSS Specificity Calculator', () => {
+describe('CSS Specificity Calculator & Value Matcher', () => {
+  it('allows matching any duplicate legal value (e.g. 0 for min-width and min-height)', () => {
+    const props = [
+      { name: 'min-width', values: ['0', '200px'] },
+      { name: 'min-height', values: ['0', '100vh'] },
+      { name: 'width', values: ['auto', '100%'] }
+    ];
+    const dupPairs = [
+      { id: 0, prop: 'min-width', val: '0' },
+      { id: 1, prop: 'min-height', val: '0' },
+      { id: 2, prop: 'width', val: 'auto' }
+    ];
+    expect(canMatchPropertyValue('min-width', dupPairs[1], props, dupPairs)).toBe(true);
+    const distinct = pickDistinctValuePairs(props);
+    expect(new Set(distinct.map((d) => d.val)).size).toBe(3);
+  });
   it('computes specificity and treats :where() as zero', () => {
     const a = computeSpecificity('nav ul li.active');
     const b = computeSpecificity('#menu a');

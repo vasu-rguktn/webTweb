@@ -4,7 +4,7 @@ import formAttributesData from '../data/formAttributes.json' with { type: 'json'
 import attributeRules from '../data/attributeRules.json' with { type: 'json' };
 import { evaluateFormMatches, validateFormCode } from '../lib/htmlCheck.js';
 import { mountSandboxedHtmlPreview } from '../lib/sandbox.js';
-import { awardXP, loadState, recordSceneCompletion, spendHintXP } from '../lib/state.js';
+import { awardXP, loadState, recordSceneCompletion, saveModuleProgress, spendHintXP } from '../lib/state.js';
 import { playClap, playFail, playPremiere, playSuccess } from '../lib/sfx.js';
 import { announce, escapeHtml, initShell, renderReels, shuffle, triggerShake, triggerSuccessEffects } from '../lib/ui.js';
 
@@ -389,8 +389,11 @@ function checkMatches() {
       const checkBtn = document.getElementById('forms-check-btn');
       if (checkBtn) checkBtn.disabled = true;
       html += `<div class="feedback-banner warn" style="margin-top:0.75rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
-        <span><strong>Out of Reels!</strong> Review the Director's Notes above, then reshuffle for a fresh Take.</span>
-        <button type="button" class="btn btn-gold" id="forms-replay-out">Replay Reshuffled Round</button>
+        <span><strong>Out of Reels!</strong> Keep your correct matches or restart this round.</span>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button type="button" class="btn btn-beam" id="forms-keep-retry-out">Keep Correct &amp; Restore 3 Reels</button>
+          <button type="button" class="btn btn-gold" id="forms-replay-out">Replay Current Round</button>
+        </div>
       </div>`;
     }
   }
@@ -400,6 +403,15 @@ function checkMatches() {
   }
 
   evalPanel.innerHTML = html;
+  document.getElementById('forms-keep-retry-out')?.addEventListener('click', () => {
+    reelsLeft = 3;
+    updateReelsUi();
+    const checkBtn = document.getElementById('forms-check-btn');
+    if (checkBtn) checkBtn.disabled = false;
+    links = links.filter((l) => l.status === 'ok');
+    evalPanel.innerHTML = '';
+    renderColumns();
+  });
   document.getElementById('forms-replay-out')?.addEventListener('click', () => startRound(currentRoundIdx));
   document.getElementById('keep-correct-retry-btn')?.addEventListener('click', () => {
     links = links.filter((l) => l.status === 'ok');
@@ -492,8 +504,9 @@ function showRoundEndSummary() {
 
 function startRound(idx) {
   stopTimer();
-  currentRoundIdx = idx;
-  const round = attributeRules.rounds[idx];
+  currentRoundIdx = Math.max(0, Math.min(idx, attributeRules.rounds.length - 1));
+  saveModuleProgress('forms', { currentScene: currentRoundIdx });
+  const round = attributeRules.rounds[currentRoundIdx];
   displayed = pickSubset(round);
   links = [];
   selectedNode = null;
@@ -674,4 +687,5 @@ document.getElementById('code-take-submit').addEventListener('click', () => {
 });
 
 populateBonusSelect();
-startRound(0);
+const savedForms = loadState().modules.forms || {};
+startRound(savedForms.currentScene || 0);

@@ -3,7 +3,7 @@ import scopeData from '../data/scopeChallenges.json' with { type: 'json' };
 import functionTemplates from '../data/functionTemplates.json' with { type: 'json' };
 import { formatRuntimeResult, matchesExpectedPrediction, runInSandbox } from '../lib/sandbox.js';
 import { validateFunctionWorkshop, validateTypeScope } from '../lib/jsCheck.js';
-import { awardXP, loadState, recordJsSolve, spendHintXP } from '../lib/state.js';
+import { awardXP, loadState, recordJsSolve, saveModuleProgress, spendHintXP } from '../lib/state.js';
 import { playClap, playFail, playPremiere, playSuccess } from '../lib/sfx.js';
 import { announce, escapeHtml, initShell, renderReels, triggerShake, triggerSuccessEffects } from '../lib/ui.js';
 
@@ -17,14 +17,18 @@ const scopeStage = document.getElementById('scope-stage');
 const funcStage = document.getElementById('func-stage');
 const funcFormStrip = document.getElementById('func-form-strip');
 
+const initialJsState = loadState();
+const savedJsScope = initialJsState.modules.jsScope || {};
+const savedJsFunc = initialJsState.modules.jsFunc || {};
+
 let reelsLeft = 3;
-let scopeMode = 'predict';
-let predictIdx = 0;
+let scopeMode = savedJsScope.mode || 'predict';
+let predictIdx = savedJsScope.predictIdx || 0;
 let predictLevelFilter = 'all';
-let mapIdx = 0;
-let typeIdx = 0;
-let courtIdx = 0;
-let funcIdx = 0;
+let mapIdx = savedJsScope.mapIdx || 0;
+let typeIdx = savedJsScope.typeIdx || 0;
+let courtIdx = savedJsScope.courtIdx || 0;
+let funcIdx = savedJsFunc.funcIdx || 0;
 
 function updateReelsUi() {
   const host = document.getElementById('js-reels');
@@ -64,31 +68,34 @@ updateReelsUi();
 })();
 
 // Tab switching
-tabScope.addEventListener('click', () => {
-  tabScope.classList.add('active');
-  tabFunc.classList.remove('active');
-  tabScope.setAttribute('aria-selected', 'true');
-  tabFunc.setAttribute('aria-selected', 'false');
-  panelScope.hidden = false;
-  panelFunc.hidden = true;
-});
+function activateTab(tabName) {
+  const isFunc = tabName === 'functions';
+  tabScope.classList.toggle('active', !isFunc);
+  tabFunc.classList.toggle('active', isFunc);
+  tabScope.setAttribute('aria-selected', String(!isFunc));
+  tabFunc.setAttribute('aria-selected', String(isFunc));
+  panelScope.hidden = isFunc;
+  panelFunc.hidden = !isFunc;
+  saveModuleProgress('jsFunc', { activeTab: tabName });
+  if (isFunc) renderFunctionWorkshop();
+}
 
-tabFunc.addEventListener('click', () => {
-  tabFunc.classList.add('active');
-  tabScope.classList.remove('active');
-  tabFunc.setAttribute('aria-selected', 'true');
-  tabScope.setAttribute('aria-selected', 'false');
-  panelFunc.hidden = false;
-  panelScope.hidden = true;
-  renderFunctionWorkshop();
-});
+tabScope.addEventListener('click', () => activateTab('scope'));
+tabFunc.addEventListener('click', () => activateTab('functions'));
 
 // Scope mode switching
+function syncScopeModeTabs() {
+  document.querySelectorAll('#scope-mode-strip .scene-tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mode === scopeMode);
+  });
+}
+syncScopeModeTabs();
+
 document.getElementById('scope-mode-strip').querySelectorAll('.scene-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('#scope-mode-strip .scene-tab').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
     scopeMode = btn.dataset.mode;
+    syncScopeModeTabs();
+    saveModuleProgress('jsScope', { mode: scopeMode });
     renderScopeMode();
   });
 });
@@ -170,10 +177,12 @@ function renderPredictTake() {
   });
   document.getElementById('predict-prev').addEventListener('click', () => {
     predictIdx = (predictIdx - 1 + pool.length) % pool.length;
+    saveModuleProgress('jsScope', { predictIdx });
     renderPredictTake();
   });
   document.getElementById('predict-next').addEventListener('click', () => {
     predictIdx = (predictIdx + 1) % pool.length;
+    saveModuleProgress('jsScope', { predictIdx });
     renderPredictTake();
   });
 
@@ -344,6 +353,7 @@ function renderScopeMap() {
 
     scopeStage.querySelector('#switch-map-btn').addEventListener('click', () => {
       mapIdx = (mapIdx + 1) % scopeData.scopeMapChallenges.length;
+      saveModuleProgress('jsScope', { mapIdx });
       renderScopeMap();
     });
 
@@ -457,10 +467,12 @@ function renderTypeScope() {
 
   document.getElementById('ts-prev').addEventListener('click', () => {
     typeIdx = (typeIdx - 1 + scopeData.typeScopeTasks.length) % scopeData.typeScopeTasks.length;
+    saveModuleProgress('jsScope', { typeIdx });
     renderTypeScope();
   });
   document.getElementById('ts-next').addEventListener('click', () => {
     typeIdx = (typeIdx + 1) % scopeData.typeScopeTasks.length;
+    saveModuleProgress('jsScope', { typeIdx });
     renderTypeScope();
   });
 
@@ -599,10 +611,12 @@ function renderConstCourt() {
 
   document.getElementById('cc-prev').addEventListener('click', () => {
     courtIdx = (courtIdx - 1 + scopeData.constCourtCases.length) % scopeData.constCourtCases.length;
+    saveModuleProgress('jsScope', { courtIdx });
     renderConstCourt();
   });
   document.getElementById('cc-next').addEventListener('click', () => {
     courtIdx = (courtIdx + 1) % scopeData.constCourtCases.length;
+    saveModuleProgress('jsScope', { courtIdx });
     renderConstCourt();
   });
 
@@ -636,6 +650,7 @@ function renderFuncStrip() {
   funcFormStrip.querySelectorAll('.scene-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       funcIdx = Number(btn.dataset.fnIdx);
+      saveModuleProgress('jsFunc', { funcIdx });
       renderFunctionWorkshop();
     });
   });
@@ -691,10 +706,12 @@ function renderFunctionWorkshop() {
 
   document.getElementById('fn-prev').addEventListener('click', () => {
     funcIdx = (funcIdx - 1 + functionTemplates.length) % functionTemplates.length;
+    saveModuleProgress('jsFunc', { funcIdx });
     renderFunctionWorkshop();
   });
   document.getElementById('fn-next').addEventListener('click', () => {
     funcIdx = (funcIdx + 1) % functionTemplates.length;
+    saveModuleProgress('jsFunc', { funcIdx });
     renderFunctionWorkshop();
   });
 
@@ -755,3 +772,6 @@ function renderFunctionWorkshop() {
 
 renderScopeMode();
 renderFuncStrip();
+if (savedJsFunc.activeTab === 'functions') {
+  activateTab('functions');
+}

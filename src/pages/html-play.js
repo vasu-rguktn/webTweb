@@ -1,6 +1,6 @@
 import htmlData from '../data/htmlElements.json' with { type: 'json' };
 import { mountSandboxedHtmlPreview } from '../lib/sandbox.js';
-import { awardXP, loadState, recordSceneCompletion, spendHintXP } from '../lib/state.js';
+import { awardXP, loadState, recordSceneCompletion, saveSceneProgress, spendHintXP } from '../lib/state.js';
 import { playClap, playFail, playPremiere, playSuccess } from '../lib/sfx.js';
 import { announce, escapeHtml, initShell, renderReels, showPersistentSuccess, shuffle, triggerShake, triggerSuccessEffects } from '../lib/ui.js';
 
@@ -90,6 +90,7 @@ const sceneStrip = document.getElementById('html-scene-strip');
 const stage = document.getElementById('html-stage');
 const progressFill = document.getElementById('html-scene-progress');
 
+const sessionDecks = {};
 let currentSceneIdx = 0;
 let sceneItems = [];
 let itemIdx = 0;
@@ -159,8 +160,11 @@ function advanceItem() {
   itemIdx++;
   hintsUsed = 0;
   if (itemIdx >= sceneItems.length) {
+    saveSceneProgress('html', currentSceneIdx, 0);
+    delete sessionDecks[currentSceneIdx];
     finishScene();
   } else {
+    saveSceneProgress('html', currentSceneIdx, itemIdx);
     renderCurrentItem();
   }
 }
@@ -189,10 +193,18 @@ function loseReel(feedbackHost, message) {
       feedbackHost.innerHTML = `
         <div class="feedback-banner warn" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
           <div><strong>Out of Reels!</strong> ${escapeHtml(message)}</div>
-          <button type="button" class="btn btn-gold" id="html-replay-out">Replay Reshuffled Scene</button>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button type="button" class="btn btn-beam" id="html-retry-take">Retry This Take (3 Reels)</button>
+            <button type="button" class="btn btn-gold" id="html-replay-out">Restart Current Scene</button>
+          </div>
         </div>
       `;
-      feedbackHost.querySelector('#html-replay-out')?.addEventListener('click', () => startScene(currentSceneIdx));
+      feedbackHost.querySelector('#html-retry-take')?.addEventListener('click', () => {
+        reelsLeft = 3;
+        updateReelsUi();
+        renderCurrentItem();
+      });
+      feedbackHost.querySelector('#html-replay-out')?.addEventListener('click', () => startScene(currentSceneIdx, { forceReset: true }));
     }
     return;
   }
@@ -219,7 +231,7 @@ function finishScene() {
       </div>
     </div>
   `;
-  document.getElementById('replay-html-scene').addEventListener('click', () => startScene(currentSceneIdx));
+  document.getElementById('replay-html-scene').addEventListener('click', () => startScene(currentSceneIdx, { forceReset: true }));
   document.getElementById('next-html-scene')?.addEventListener('click', () => startScene(currentSceneIdx + 1));
 }
 
@@ -718,16 +730,22 @@ function renderFinalCut(lines) {
   draw();
 }
 
-function startScene(idx) {
-  currentSceneIdx = idx;
-  sceneItems = buildSceneDeck(SCENES[idx].id);
-  itemIdx = 0;
+function startScene(idx, { forceReset = false } = {}) {
+  currentSceneIdx = Math.max(0, Math.min(idx, SCENES.length - 1));
+  if (forceReset || !sessionDecks[currentSceneIdx]) {
+    sessionDecks[currentSceneIdx] = buildSceneDeck(SCENES[currentSceneIdx].id);
+  }
+  sceneItems = sessionDecks[currentSceneIdx];
+  const savedProgress = loadState().modules.html?.sceneProgress?.[currentSceneIdx] ?? 0;
+  itemIdx = forceReset ? 0 : Math.max(0, Math.min(savedProgress, sceneItems.length - 1));
   reelsLeft = 3;
   takesUsed = 0;
   hintsUsed = 0;
+  saveSceneProgress('html', currentSceneIdx, itemIdx);
   updateReelsUi();
   renderSceneStrip();
   renderCurrentItem();
 }
 
-startScene(0);
+const savedHtml = loadState().modules.html || {};
+startScene(savedHtml.currentScene || 0);

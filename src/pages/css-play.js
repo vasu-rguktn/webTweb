@@ -1,6 +1,6 @@
 import cssPropsData from '../data/cssProperties.json' with { type: 'json' };
-import { compareSpecificity, computeSpecificity, formatSpecificity } from '../lib/cssTools.js';
-import { awardXP, loadState, recordSceneCompletion, spendHintXP } from '../lib/state.js';
+import { canMatchPropertyValue, compareSpecificity, computeSpecificity, formatSpecificity, pickDistinctValuePairs } from '../lib/cssTools.js';
+import { awardXP, loadState, recordSceneCompletion, saveSceneProgress, spendHintXP } from '../lib/state.js';
 import { playClap, playFail, playPremiere, playSuccess } from '../lib/sfx.js';
 import { escapeHtml, initShell, renderReels, showPersistentSuccess, shuffle, triggerShake, triggerSuccessEffects } from '../lib/ui.js';
 
@@ -92,6 +92,7 @@ const sceneStrip = document.getElementById('css-scene-strip');
 const stage = document.getElementById('css-stage');
 const progressFill = document.getElementById('css-scene-progress');
 
+const sessionDecks = {};
 let currentSceneIdx = 0;
 let sceneItems = [];
 let itemIdx = 0;
@@ -147,8 +148,14 @@ function buildSceneDeck(sceneKey) {
 function advanceItem() {
   itemIdx++;
   hintsUsed = 0;
-  if (itemIdx >= sceneItems.length) finishScene();
-  else renderCurrentItem();
+  if (itemIdx >= sceneItems.length) {
+    saveSceneProgress('css', currentSceneIdx, 0);
+    delete sessionDecks[currentSceneIdx];
+    finishScene();
+  } else {
+    saveSceneProgress('css', currentSceneIdx, itemIdx);
+    renderCurrentItem();
+  }
 }
 
 function lockStageInputs() {
@@ -175,10 +182,18 @@ function loseReel(fb, msg) {
       fb.innerHTML = `
         <div class="feedback-banner warn" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
           <div><strong>Out of Reels!</strong> ${escapeHtml(msg)}</div>
-          <button type="button" class="btn btn-gold" id="css-replay-out">Replay Reshuffled Scene</button>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button type="button" class="btn btn-beam" id="css-retry-take">Retry This Take (3 Reels)</button>
+            <button type="button" class="btn btn-gold" id="css-replay-out">Restart Current Scene</button>
+          </div>
         </div>
       `;
-      fb.querySelector('#css-replay-out')?.addEventListener('click', () => startScene(currentSceneIdx));
+      fb.querySelector('#css-retry-take')?.addEventListener('click', () => {
+        reelsLeft = 3;
+        updateReelsUi();
+        renderCurrentItem();
+      });
+      fb.querySelector('#css-replay-out')?.addEventListener('click', () => startScene(currentSceneIdx, { forceReset: true }));
     }
     return;
   }
@@ -203,7 +218,7 @@ function finishScene() {
       </div>
     </div>
   `;
-  document.getElementById('replay-css-scene').addEventListener('click', () => startScene(currentSceneIdx));
+  document.getElementById('replay-css-scene').addEventListener('click', () => startScene(currentSceneIdx, { forceReset: true }));
   document.getElementById('next-css-scene')?.addEventListener('click', () => startScene(currentSceneIdx + 1));
 }
 
@@ -367,11 +382,13 @@ function renderDeclBuilder(prop) {
 // 3. VALUE MATCHER
 function renderValueMatcher(props) {
   let pickedProp = null;
-  const matched = new Set();
-  const pairs = shuffle(props.map((p) => ({ prop: p.name, val: p.values[0] })));
+  const matchedProps = new Set();
+  const matchedValIds = new Set();
+  const basePairs = pickDistinctValuePairs(props);
+  const pairs = shuffle(basePairs);
 
   function draw() {
-    const leftCount = props.length - matched.size;
+    const leftCount = props.length - matchedProps.size;
     stage.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
@@ -383,25 +400,30 @@ function renderValueMatcher(props) {
       <p style="font-weight:600;margin:0.65rem 0;">Connect each CSS property to its legal value:</p>
       <div class="two-col">
         <div style="display:grid;gap:0.5rem;">
-          ${props.map((p) => `<button type="button" class="btn ${pickedProp === p.name ? 'btn-beam' : ''} ${matched.has(p.name) ? 'btn-gold' : ''}" data-vp="${escapeHtml(p.name)}" ${matched.has(p.name) ? 'disabled' : ''}><code>${escapeHtml(p.name)}</code></button>`).join('')}
+          ${props.map((p) => `<button type="button" class="btn ${pickedProp === p.name ? 'btn-beam' : ''} ${matchedProps.has(p.name) ? 'btn-gold' : ''}" data-vp="${escapeHtml(p.name)}" ${matchedProps.has(p.name) ? 'disabled' : ''}><code>${escapeHtml(p.name)}</code></button>`).join('')}
         </div>
         <div style="display:grid;gap:0.5rem;">
-          ${pairs.map((pr) => `<button type="button" class="btn" data-vv="${escapeHtml(pr.prop)}" ${matched.has(pr.prop) ? 'disabled' : ''}><code>${escapeHtml(pr.val)}</code></button>`).join('')}
+          ${pairs.map((pr) => `<button type="button" class="btn ${matchedValIds.has(pr.id) ? 'btn-gold' : ''}" data-vid="${pr.id}" ${matchedValIds.has(pr.id) ? 'disabled' : ''}><code>${escapeHtml(pr.val)}</code></button>`).join('')}
         </div>
       </div>
       <div id="css-hint" class="directors-note" hidden style="margin-top:0.75rem;"></div>
       <div id="css-fb" style="margin-top:0.75rem;" aria-live="polite"></div>
     `;
-    renderHint(document.getElementById('css-hint'), () => '', props.map((p) => `${p.name}: ${p.values[0]}`).join(' | '));
+    renderHint(document.getElementById('css-hint'), () => '', basePairs.map((pr) => `${pr.prop}: ${pr.val}`).join(' | '));
     stage.querySelectorAll('[data-vp]').forEach((b) => b.addEventListener('click', () => { pickedProp = b.dataset.vp; draw(); }));
-    stage.querySelectorAll('[data-vv]').forEach((b) => b.addEventListener('click', () => {
+    stage.querySelectorAll('[data-vid]').forEach((b) => b.addEventListener('click', () => {
       if (!pickedProp) return;
+      const clickedPair = pairs.find((pr) => pr.id === Number(b.dataset.vid));
+      if (!clickedPair) return;
       takesUsed++;
-      if (b.dataset.vv === pickedProp) {
-        matched.add(pickedProp);
+      const remainingProps = props.filter((p) => !matchedProps.has(p.name));
+      const remainingPairs = pairs.filter((pr) => !matchedValIds.has(pr.id));
+      if (canMatchPropertyValue(pickedProp, clickedPair, remainingProps, remainingPairs)) {
+        matchedProps.add(pickedProp);
+        matchedValIds.add(clickedPair.id);
         pickedProp = null;
         playSuccess();
-        if (matched.size === props.length) {
+        if (matchedProps.size === props.length) {
           const { earned } = awardXP({ firstTake: true });
           triggerSuccessEffects(stage);
           completeCurrentItem(document.getElementById('css-fb'), `<strong>✓ Values matched! (+${earned} XP)</strong>`);
@@ -573,16 +595,22 @@ function renderLayoutPuzzle(puzzle) {
   });
 }
 
-function startScene(idx) {
-  currentSceneIdx = idx;
-  sceneItems = buildSceneDeck(SCENES[idx].key);
-  itemIdx = 0;
+function startScene(idx, { forceReset = false } = {}) {
+  currentSceneIdx = Math.max(0, Math.min(idx, SCENES.length - 1));
+  if (forceReset || !sessionDecks[currentSceneIdx]) {
+    sessionDecks[currentSceneIdx] = buildSceneDeck(SCENES[currentSceneIdx].key);
+  }
+  sceneItems = sessionDecks[currentSceneIdx];
+  const savedProgress = loadState().modules.css?.sceneProgress?.[currentSceneIdx] ?? 0;
+  itemIdx = forceReset ? 0 : Math.max(0, Math.min(savedProgress, sceneItems.length - 1));
   reelsLeft = 3;
   takesUsed = 0;
   hintsUsed = 0;
+  saveSceneProgress('css', currentSceneIdx, itemIdx);
   updateReelsUi();
   renderSceneStrip();
   renderCurrentItem();
 }
 
-startScene(0);
+const savedCss = loadState().modules.css || {};
+startScene(savedCss.currentScene || 0);
