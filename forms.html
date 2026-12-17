@@ -48,12 +48,15 @@
       gap: 0.7rem;
     }
     .desk-col-title {
-      font-family: var(--font-typewriter);
+      font-family: var(--font-body);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
       color: var(--gold-300);
-      font-size: 0.95rem;
+      font-size: 0.88rem;
       border-bottom: 1px dashed var(--ink-600);
-      padding-bottom: 0.35rem;
-      margin: 0 0 0.2rem;
+      padding-bottom: 0.4rem;
+      margin: 0 0 0.25rem;
     }
     .exam-node {
       position: relative;
@@ -68,7 +71,8 @@
       border-radius: 6px;
       color: var(--ivory-100);
       font-family: var(--font-mono);
-      font-size: 0.88rem;
+      font-size: 0.9rem;
+      letter-spacing: 0.02em;
       cursor: pointer;
       text-align: left;
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
@@ -111,7 +115,8 @@
       border: 1px solid var(--ink-600);
       background: var(--ink-900);
       font-family: var(--font-mono);
-      font-size: 0.8rem;
+      font-size: 0.83rem;
+      letter-spacing: 0.015em;
       color: var(--ivory-100);
       cursor: pointer;
     }
@@ -154,8 +159,12 @@
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
           <span id="connecting-chip" class="badge-chip gold" hidden></span>
+          <span id="forms-match-counter" class="badge-chip gold" aria-live="polite">Required matches: 0 · Still needed: 0</span>
           <button type="button" class="btn" id="forms-hint-btn">Director's Note (-5 XP)</button>
-          <button type="button" class="btn" id="forms-clear-btn">Clear Lines</button>
+          <button type="button" class="btn" id="forms-reveal-btn">Reveal Answer</button>
+          <button type="button" class="btn" id="forms-clear-last-wrong-btn" disabled>Clear Last Wrong</button>
+          <button type="button" class="btn" id="forms-clear-wrong-btn" disabled>Clear Wrong Lines</button>
+          <button type="button" class="btn" id="forms-clear-btn">Clear All Lines</button>
           <button type="button" class="btn btn-primary clapper-btn" id="forms-check-btn">Cut! Check my matches</button>
         </div>
       </div>

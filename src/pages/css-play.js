@@ -209,17 +209,27 @@ function finishScene() {
   document.getElementById('next-css-scene')?.addEventListener('click', () => startScene(currentSceneIdx + 1));
 }
 
-function renderHint(hintBox, fn) {
+function renderHint(hintBox, fn, revealText = '') {
   document.getElementById('css-hint-btn')?.addEventListener('click', () => {
     if (hintsUsed >= 3) return;
     if (!spendHintXP(5).ok) {
       hintBox.hidden = false;
-      hintBox.textContent = "Need 5 XP for a hint.";
+      hintBox.textContent = "Need 5 XP for a hint (or click Reveal Answer).";
       return;
     }
     hintsUsed++;
     hintBox.hidden = false;
     hintBox.textContent = fn(hintsUsed);
+  });
+  document.getElementById('css-reveal-btn')?.addEventListener('click', () => {
+    if (!hintBox) return;
+    hintsUsed = 3;
+    hintBox.hidden = false;
+    hintBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+      <span><strong>Director's Cut (Answer):</strong> <code>${escapeHtml(revealText)}</code></span>
+      <button type="button" class="btn" id="close-css-hint" style="min-height:34px;">Close</button>
+    </div>`;
+    hintBox.querySelector('#close-css-hint')?.addEventListener('click', () => { hintBox.hidden = true; });
   });
 }
 
@@ -248,7 +258,10 @@ function renderPropScramble(prop) {
     stage.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
         <span class="badge-chip gold">MODE 1 · PROPERTY SCRAMBLE (${itemIdx + 1}/${sceneItems.length})</span>
-        <button type="button" class="btn" id="css-hint-btn">Director's Note (-5 XP)</button>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <button type="button" class="btn" id="css-hint-btn">Director's Note (-5 XP)</button>
+          <button type="button" class="btn" id="css-reveal-btn">Reveal Answer</button>
+        </div>
       </div>
       <p style="font-weight:600;margin-top:0;">Clue (${escapeHtml(prop.category)}): ${escapeHtml(prop.description)}</p>
       <div class="chip-rack">${built.map((b, i) => `<button type="button" class="tile-chip" data-rem="${i}">${escapeHtml(b.txt)}</button>`).join('') || '<span class="muted">Tap chunks below to rebuild the property name...</span>'}</div>
@@ -291,7 +304,7 @@ function renderPropScramble(prop) {
       if (lvl === 1) return `Hint 1/3: Category is "${prop.category}".`;
       if (lvl === 2) return `Hint 2/3: Starts with "${prop.name.slice(0, 4)}...".`;
       return `Hint 3/3 (Reveal): ${prop.name}`;
-    });
+    }, prop.name);
   }
   draw();
 }
@@ -360,8 +373,15 @@ function renderValueMatcher(props) {
   const pairs = shuffle(props.map((p) => ({ prop: p.name, val: p.values[0] })));
 
   function draw() {
+    const leftCount = props.length - matched.size;
     stage.innerHTML = `
-      <span class="badge-chip gold">MODE 3 · VALUE MATCHER (${itemIdx + 1}/${sceneItems.length})</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+          <span class="badge-chip gold">MODE 3 · VALUE MATCHER (${itemIdx + 1}/${sceneItems.length})</span>
+          <span class="badge-chip ${leftCount === 0 ? 'ok' : 'gold'}">Still needed: ${leftCount} / ${props.length}</span>
+        </div>
+        <button type="button" class="btn" id="css-reveal-btn">Reveal Answer</button>
+      </div>
       <p style="font-weight:600;margin:0.65rem 0;">Connect each CSS property to its legal value:</p>
       <div class="two-col">
         <div style="display:grid;gap:0.5rem;">
@@ -371,8 +391,10 @@ function renderValueMatcher(props) {
           ${pairs.map((pr) => `<button type="button" class="btn" data-vv="${escapeHtml(pr.prop)}" ${matched.has(pr.prop) ? 'disabled' : ''}><code>${escapeHtml(pr.val)}</code></button>`).join('')}
         </div>
       </div>
+      <div id="css-hint" class="directors-note" hidden style="margin-top:0.75rem;"></div>
       <div id="css-fb" style="margin-top:0.75rem;" aria-live="polite"></div>
     `;
+    renderHint(document.getElementById('css-hint'), () => '', props.map((p) => `${p.name}: ${p.values[0]}`).join(' | '));
     stage.querySelectorAll('[data-vp]').forEach((b) => b.addEventListener('click', () => { pickedProp = b.dataset.vp; draw(); }));
     stage.querySelectorAll('[data-vv]').forEach((b) => b.addEventListener('click', () => {
       if (!pickedProp) return;

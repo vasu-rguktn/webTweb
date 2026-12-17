@@ -155,6 +155,7 @@ function renderPredictTake() {
         <input type="text" id="predict-input" class="code-input" style="flex:1;min-width:220px;" placeholder="e.g. 2 1  or  undefined  or  ReferenceError">
         <button type="button" class="btn btn-primary clapper-btn" id="predict-check-btn">Action! Run in Sandbox</button>
         <button type="button" class="btn" id="predict-hint-btn">Director's Note (-5 XP)</button>
+        <button type="button" class="btn" id="predict-reveal-btn">Reveal Answer</button>
       </div>
     </div>
 
@@ -176,6 +177,14 @@ function renderPredictTake() {
     renderPredictTake();
   });
 
+  document.getElementById('predict-reveal-btn').addEventListener('click', () => {
+    const box = document.getElementById('predict-hint-box');
+    const target = [...(ch.expected || []), ...(ch.expectedError ? [ch.expectedError] : [])].join(' ');
+    hintsUsed = 3;
+    box.hidden = false;
+    box.innerHTML = `<strong>Director's Cut (Answer):</strong> <code>${escapeHtml(target)}</code> — ${escapeHtml(ch.explanation)}`;
+  });
+
   document.getElementById('predict-hint-btn').addEventListener('click', () => {
     const box = document.getElementById('predict-hint-box');
     if (hintsUsed >= 3) {
@@ -191,11 +200,14 @@ function renderPredictTake() {
     box.hidden = false;
     const target = [...(ch.expected || []), ...(ch.expectedError ? [ch.expectedError] : [])].join(' ');
     if (hintsUsed === 1) {
-      box.textContent = `Hint 1/3: Watch ${ch.expectedError ? 'for an error thrown during execution or parsing' : 'how var/let/const and hoisting behave'}.`;
+      const errType = ch.expectedError ? ch.expectedError.split(':')[0] : null;
+      box.innerHTML = errType
+        ? `<strong>Hint 1/3:</strong> This snippet throws a <code>${escapeHtml(errType)}</code> — check scoping, TDZ, or const rules.`
+        : `<strong>Hint 1/3:</strong> This runs without throwing and prints ${ch.expected.length} value(s) — trace each <code>console.log</code> step by step.`;
     } else if (hintsUsed === 2) {
-      box.textContent = `Hint 2/3: Starts with "${target.slice(0, Math.min(4, target.length))}"...`;
+      box.innerHTML = `<strong>Hint 2/3:</strong> Starts with <code>${escapeHtml(target.slice(0, Math.min(4, target.length)))}...</code> — ${escapeHtml(ch.explanation.split(',')[0])}.`;
     } else {
-      box.textContent = `Hint 3/3 (Reveal): Output is "${target}".`;
+      box.innerHTML = `<strong>Hint 3/3 (Reveal):</strong> Output is <code>${escapeHtml(target)}</code>.`;
     }
   });
 

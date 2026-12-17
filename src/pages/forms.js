@@ -147,6 +147,22 @@ function renderColumns() {
     connectingChip.hidden = true;
   }
 
+  const ev = evaluateFormMatches(links, displayed);
+  const matchedReq = ev.requiredCount - ev.missing.length;
+  const counterEl = document.getElementById('forms-match-counter');
+  if (counterEl) {
+    counterEl.textContent = `Required: ${ev.requiredCount} · Matched: ${matchedReq} · Still needed: ${ev.missing.length}`;
+    counterEl.className = `badge-chip ${ev.missing.length === 0 ? 'ok' : 'gold'}`;
+  }
+
+  const hasBad = links.some((l) => l.status === 'bad');
+  const clearLastWrongBtn = document.getElementById('forms-clear-last-wrong-btn');
+  const clearWrongBtn = document.getElementById('forms-clear-wrong-btn');
+  const clearAllBtn = document.getElementById('forms-clear-btn');
+  if (clearLastWrongBtn) clearLastWrongBtn.disabled = !hasBad;
+  if (clearWrongBtn) clearWrongBtn.disabled = !hasBad;
+  if (clearAllBtn) clearAllBtn.disabled = links.length === 0;
+
   requestAnimationFrame(drawSvgLines);
   renderWireChips();
 }
@@ -370,6 +386,8 @@ function checkMatches() {
     }
 
     if (reelsLeft === 0) {
+      const checkBtn = document.getElementById('forms-check-btn');
+      if (checkBtn) checkBtn.disabled = true;
       html += `<div class="feedback-banner warn" style="margin-top:0.75rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
         <span><strong>Out of Reels!</strong> Review the Director's Notes above, then reshuffle for a fresh Take.</span>
         <button type="button" class="btn btn-gold" id="forms-replay-out">Replay Reshuffled Round</button>
@@ -488,6 +506,8 @@ function startRound(idx) {
 
   document.getElementById('round-title').textContent = round.title;
   document.getElementById('round-subtitle').textContent = round.subtitle;
+  const checkBtn = document.getElementById('forms-check-btn');
+  if (checkBtn) checkBtn.disabled = false;
   evalPanel.innerHTML = '';
   hintBox.hidden = true;
   codeTakeSection.hidden = true;
@@ -513,14 +533,70 @@ function startRound(idx) {
   }
 }
 
+document.getElementById('forms-clear-last-wrong-btn').addEventListener('click', () => {
+  const idx = links.findLastIndex ? links.findLastIndex((l) => l.status === 'bad') : -1;
+  let lastBadIdx = idx;
+  if (lastBadIdx === -1) {
+    for (let i = links.length - 1; i >= 0; i--) {
+      if (links[i].status === 'bad') { lastBadIdx = i; break; }
+    }
+  }
+  if (lastBadIdx === -1) return;
+  const [removed] = links.splice(lastBadIdx, 1);
+  selectedNode = null;
+  if (!links.some((l) => l.status === 'bad')) evalPanel.innerHTML = '';
+  announce(`Removed last wrong line: ${removed.fromId} to ${removed.toId}.`);
+  renderColumns();
+});
+
+document.getElementById('forms-clear-wrong-btn').addEventListener('click', () => {
+  const before = links.length;
+  links = links.filter((l) => l.status !== 'bad');
+  selectedNode = null;
+  evalPanel.innerHTML = '';
+  announce(`Cleared ${before - links.length} wrong line(s); kept correct lines.`);
+  renderColumns();
+});
+
 document.getElementById('forms-clear-btn').addEventListener('click', () => {
   links = [];
   selectedNode = null;
   evalPanel.innerHTML = '';
+  announce('Cleared all lines.');
   renderColumns();
 });
 
 document.getElementById('forms-check-btn').addEventListener('click', checkMatches);
+
+document.getElementById('forms-reveal-btn').addEventListener('click', () => {
+  const ev = evaluateFormMatches(links, displayed);
+  hintBox.hidden = false;
+  if (ev.missing.length === 0) {
+    hintBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+      <span><strong>Director's Cut (Answer):</strong> All ${ev.requiredCount} required connections are already drawn! Click <strong>Cut! Check my matches</strong>.</span>
+      <button type="button" class="btn" id="close-forms-hint" style="min-height:36px;">Close</button>
+    </div>`;
+  } else {
+    const allReq = evaluateFormMatches([], displayed).missing;
+    hintBox.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;">
+        <div>
+          <strong>Director's Cut — Required Matches (${ev.missing.length} still needed):</strong>
+          <ul style="margin:0.45rem 0 0;padding-left:1.2rem;">
+            ${allReq.map((pair) => {
+              const isMissing = ev.missing.includes(pair);
+              return `<li><code>${escapeHtml(pair)}</code> ${isMissing ? '<span class="badge-chip warn">Still needed</span>' : '<span class="badge-chip ok">✓ Connected</span>'}</li>`;
+            }).join('')}
+          </ul>
+        </div>
+        <button type="button" class="btn" id="close-forms-hint" style="min-height:36px;">Close</button>
+      </div>
+    `;
+  }
+  document.getElementById('close-forms-hint')?.addEventListener('click', () => {
+    hintBox.hidden = true;
+  });
+});
 
 document.getElementById('forms-hint-btn').addEventListener('click', () => {
   if (hintsUsed >= 3) {
@@ -537,24 +613,28 @@ document.getElementById('forms-hint-btn').addEventListener('click', () => {
   hintsUsed++;
   const ev = evaluateFormMatches(links, displayed);
   hintBox.hidden = false;
+  const nextMissing = ev.missing[0];
+
+  if (!nextMissing) {
+    hintBox.innerHTML = `<strong>Director's Note (Hint ${hintsUsed}/3):</strong> All required connections are already drawn! Check any red dashed lines and remove ones that don't belong.`;
+    return;
+  }
+
+  const [leftId, rightId] = nextMissing.split('↔').map((s) => s.trim());
+  const rightDesc = getDescForNode(
+    displayed.attributes.includes(rightId) ? 'C' : displayed.types.includes(rightId) ? 'B' : 'A',
+    rightId
+  );
+
   if (hintsUsed === 1) {
-    hintBox.textContent = `Director's Note (Hint 1/3): Remember — A↔B links <input> to input types, B↔C links types to attributes, and A↔C links non-input elements (<form>, <select>, <label>, etc.) to their attributes.`;
+    hintBox.innerHTML = `<strong>Director's Note (Hint 1/3):</strong> Look at <code>${escapeHtml(leftId)}</code> — it still needs a connection to an item meaning: <em>"${escapeHtml(rightDesc)}"</em>.`;
   } else if (hintsUsed === 2) {
-    const nextMissing = ev.missing[0];
-    hintBox.textContent = nextMissing
-      ? `Director's Note (Hint 2/3): Look closely at ${nextMissing.split('↔')[0].trim()} — it still needs a connection!`
-      : `Director's Note (Hint 2/3): Check for any dashed red links that don't belong together.`;
+    hintBox.innerHTML = `<strong>Director's Note (Hint 2/3):</strong> Connect <code>${escapeHtml(leftId)}</code> to a target starting with <code>${escapeHtml(rightId.slice(0, Math.min(3, rightId.length)))}...</code> (${escapeHtml(rightDesc)}).`;
   } else {
-    const nextMissing = ev.missing[0];
-    if (nextMissing) {
-      const [id1, id2] = nextMissing.split('↔').map((s) => s.trim());
-      const col1 = displayed.elements.includes(id1) ? 'A' : displayed.types.includes(id1) ? 'B' : 'C';
-      const col2 = displayed.attributes.includes(id2) ? 'C' : displayed.types.includes(id2) ? 'B' : 'A';
-      addConnection(col1, id1, col2, id2);
-      hintBox.textContent = `Director's Note (Hint 3/3 — Reveal): Connected ${id1} ↔ ${id2} for you!`;
-    } else {
-      hintBox.textContent = `Director's Note (Hint 3/3): All required links are already on the board!`;
-    }
+    const col1 = displayed.elements.includes(leftId) ? 'A' : displayed.types.includes(leftId) ? 'B' : 'C';
+    const col2 = displayed.attributes.includes(rightId) ? 'C' : displayed.types.includes(rightId) ? 'B' : 'A';
+    addConnection(col1, leftId, col2, rightId);
+    hintBox.innerHTML = `<strong>Director's Note (Hint 3/3 — Reveal):</strong> Connected <code>${escapeHtml(leftId)}</code> ↔ <code>${escapeHtml(rightId)}</code> (${escapeHtml(rightDesc)}).`;
   }
 });
 

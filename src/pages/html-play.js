@@ -225,18 +225,28 @@ function finishScene() {
   document.getElementById('next-html-scene')?.addEventListener('click', () => startScene(currentSceneIdx + 1));
 }
 
-function renderHintControls(hintHost, getHintText) {
+function renderHintControls(hintHost, getHintText, revealText = '') {
   const btn = document.getElementById('item-hint-btn');
   btn?.addEventListener('click', () => {
     if (hintsUsed >= 3) return;
     if (!spendHintXP(5).ok) {
       hintHost.hidden = false;
-      hintHost.textContent = "Director's Note: Need 5 XP for a hint.";
+      hintHost.textContent = "Director's Note: Need 5 XP for a hint (or click Reveal Answer).";
       return;
     }
     hintsUsed++;
     hintHost.hidden = false;
     hintHost.textContent = getHintText(hintsUsed);
+  });
+  document.getElementById('item-reveal-btn')?.addEventListener('click', () => {
+    if (!hintHost) return;
+    hintsUsed = 3;
+    hintHost.hidden = false;
+    hintHost.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+      <span><strong>Director's Cut (Answer):</strong> <code>${escapeHtml(revealText)}</code></span>
+      <button type="button" class="btn" id="close-item-hint" style="min-height:34px;">Close</button>
+    </div>`;
+    hintHost.querySelector('#close-item-hint')?.addEventListener('click', () => { hintHost.hidden = true; });
   });
 }
 
@@ -264,7 +274,10 @@ function renderTagScramble(el) {
     stage.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
         <span class="badge-chip gold">MODE 1 · TAG SCRAMBLE (${itemIdx + 1}/${sceneItems.length})</span>
-        <button type="button" class="btn" id="item-hint-btn">Director's Note (-5 XP)</button>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <button type="button" class="btn" id="item-hint-btn">Director's Note (-5 XP)</button>
+          <button type="button" class="btn" id="item-reveal-btn">Reveal Answer</button>
+        </div>
       </div>
       <p style="font-size:1.05rem;font-weight:600;margin-top:0;">Clue (${escapeHtml(el.category)}): ${escapeHtml(el.description)}</p>
       <p class="muted" style="font-size:0.85rem;">Tap tiles to build the HTML tag name${decoys.length ? ' (watch out for decoy letters!)' : ''}:</p>
@@ -325,7 +338,7 @@ function renderTagScramble(el) {
       if (lvl === 1) return `Hint 1/3: Category is "${el.category}" (${el.void ? 'void element' : 'paired tag'}).`;
       if (lvl === 2) return `Hint 2/3: Starts with "<${el.tag.slice(0, Math.min(2, el.tag.length))}" and has ${el.tag.length} letters.`;
       return `Hint 3/3 (Reveal): <${el.tag}>`;
-    });
+    }, `<${el.tag}>`);
   }
   draw();
 }
@@ -339,7 +352,10 @@ function renderSyntaxAssembler(item) {
     stage.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
         <span class="badge-chip gold">MODE 2 · SYNTAX ASSEMBLER (${itemIdx + 1}/${sceneItems.length})</span>
-        <button type="button" class="btn" id="item-hint-btn">Director's Note (-5 XP)</button>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <button type="button" class="btn" id="item-hint-btn">Director's Note (-5 XP)</button>
+          <button type="button" class="btn" id="item-reveal-btn">Reveal Answer</button>
+        </div>
       </div>
       <p style="font-weight:600;margin-top:0;">Assemble the scrambled chips into a valid HTML element:</p>
       <div class="chip-rack">${built.map((b, i) => `<button type="button" class="tile-chip" data-rem="${i}">${escapeHtml(b.txt)}</button>`).join('') || '<span class="muted">Click chips below in order...</span>'}</div>
@@ -391,7 +407,7 @@ function renderSyntaxAssembler(item) {
       if (lvl === 1) return 'Hint 1/3: Opening tag + attributes go first, then >, then text/children, then closing tag.';
       if (lvl === 2) return `Hint 2/3: Starts with "${item.chips[0]} ${item.chips[1]}"`;
       return `Hint 3/3 (Reveal): ${item.answer}`;
-    });
+    }, item.answer);
   }
   draw();
 }
@@ -414,10 +430,17 @@ function renderPairUp(items) {
   function draw() {
     if (subMode === 'match') {
       const rightList = shuffle(items);
+      const leftCount = items.length - matchedTags.size;
       stage.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
-          <span class="badge-chip gold">MODE 3 · PAIR-UP (${itemIdx + 1}/${sceneItems.length})</span>
-          <button type="button" class="btn" id="toggle-pair-mode">Switch to Flip-Card Memory</button>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            <span class="badge-chip gold">MODE 3 · PAIR-UP (${itemIdx + 1}/${sceneItems.length})</span>
+            <span class="badge-chip ${leftCount === 0 ? 'ok' : 'gold'}">Still needed: ${leftCount} / ${items.length}</span>
+          </div>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <button type="button" class="btn" id="item-reveal-btn">Reveal Answer</button>
+            <button type="button" class="btn" id="toggle-pair-mode">Switch to Flip-Card Memory</button>
+          </div>
         </div>
         <p style="font-weight:600;margin-top:0;">Tap a tag, then tap its matching purpose:</p>
         <div class="two-col">
@@ -428,8 +451,10 @@ function renderPairUp(items) {
             ${rightList.map((el) => `<button type="button" class="btn" style="text-align:left;justify-content:flex-start;" data-pdesc="${el.tag}" ${matchedTags.has(el.tag) ? 'disabled' : ''}>${escapeHtml(el.description)}</button>`).join('')}
           </div>
         </div>
+        <div id="item-hint" class="directors-note" hidden style="margin-top:0.75rem;"></div>
         <div id="item-fb" style="margin-top:0.75rem;" aria-live="polite"></div>
       `;
+      renderHintControls(document.getElementById('item-hint'), () => '', items.map((e) => `<${e.tag}> = ${e.description}`).join(' | '));
       document.getElementById('toggle-pair-mode').addEventListener('click', () => { subMode = 'memory'; draw(); });
       stage.querySelectorAll('[data-ptag]').forEach((b) => b.addEventListener('click', () => { selectedTag = b.dataset.ptag; draw(); }));
       stage.querySelectorAll('[data-pdesc]').forEach((b) => b.addEventListener('click', () => {
@@ -452,9 +477,14 @@ function renderPairUp(items) {
         }
       }));
     } else {
+      const matchedPairsCount = cards.filter((c) => c.matched).length / 2;
+      const leftPairs = items.length - matchedPairsCount;
       stage.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
-          <span class="badge-chip gold">MODE 3 · FLIP-CARD MEMORY (${itemIdx + 1}/${sceneItems.length})</span>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            <span class="badge-chip gold">MODE 3 · FLIP-CARD MEMORY (${itemIdx + 1}/${sceneItems.length})</span>
+            <span class="badge-chip ${leftPairs === 0 ? 'ok' : 'gold'}">Pairs still needed: ${leftPairs} / ${items.length}</span>
+          </div>
           <button type="button" class="btn" id="toggle-pair-mode">Switch to Tap Match</button>
         </div>
         <div class="memory-grid">
@@ -564,7 +594,10 @@ function renderBugReel(bug) {
     stage.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
         <span class="badge-chip gold">MODE 5 · BUG REEL (${itemIdx + 1}/${sceneItems.length})</span>
-        <button type="button" class="btn" id="item-hint-btn">Director's Note (-5 XP)</button>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <button type="button" class="btn" id="item-hint-btn">Director's Note (-5 XP)</button>
+          <button type="button" class="btn" id="item-reveal-btn">Reveal Answer</button>
+        </div>
       </div>
       <p style="font-weight:600;margin-top:0;">${escapeHtml(bug.prompt)}</p>
       <div class="chip-rack">
@@ -601,7 +634,7 @@ function renderBugReel(bug) {
       if (lvl === 1) return `Hint 1/3: ${bug.explanation}`;
       if (lvl === 2) return `Hint 2/3: Token #${bug.bugIdx + 1} is the bug.`;
       return `Hint 3/3 (Reveal): Replace with ${bug.fix}`;
-    });
+    }, `Fix token #${bug.bugIdx + 1} (${bug.tokens[bug.bugIdx]}) -> ${bug.fix}`);
   }
   draw();
 }
